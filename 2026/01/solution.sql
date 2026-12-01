@@ -27,3 +27,17 @@ select $$select $$ ||
   $$ as starOne$$
 from winners
 \gexec
+
+/* Part 2 */
+With winners(data, c) as (
+  select data, count(*)
+  from input
+  group by data
+  order by count(*)
+  limit 3
+)
+select $$select $$ ||
+  string_agg(data, '*') ||
+  $$ as starTwo$$
+from winners
+\gexec
