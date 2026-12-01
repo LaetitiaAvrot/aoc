@@ -2,8 +2,9 @@
 *.csv
 *.txt
 
-# Personal settings
+# Personal settings and psql history
 config.mk
+.psql_history
 
 # Editors
 .*.swp

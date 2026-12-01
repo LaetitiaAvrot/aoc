@@ -29,8 +29,38 @@ export PGSRC PG_USER PG_DATABASE PG_MESON_ARGS AOC_DIR
 COMPOSE := docker compose -p aoc --project-directory pgBuilder \
   -f pgBuilder/compose.yaml -f compose.aoc.yaml
 
+# Shell snippets shared by day and run.
+# Fails if the day or the requested input does not exist.
+PREPARE_DAY := \
+  [ -f "$(DAYDIR)/solution.sql" ] || { \
+    echo "No $(DAYDIR)/solution.sql, create it with: make new Y=$(Y) D=$(D)"; \
+    exit 1; }; \
+  if [ -n "$(INPUT)" ]; then \
+    [ -f "$(DAYDIR)/$(INPUT).csv" ] || { echo "No $(DAYDIR)/$(INPUT).csv"; exit 1; }; \
+    if [ -f "$(DAYDIR)/input.csv" ] && [ ! -L "$(DAYDIR)/input.csv" ]; then \
+      echo "$(DAYDIR)/input.csv is a regular file, not replacing it"; exit 1; \
+    fi; \
+  fi
+
+# The input.csv symlink is changed from inside the container. Changed on
+# the host, Docker Desktop can keep showing the old target to the container
+# for a while, and psql would load the wrong file.
+LINK_INPUT := $(if $(INPUT),ln -sfn '$(INPUT).csv' input.csv && ,)
+
+# Defines a banner function showing which input is used, in color
+BANNER := \
+  src=$(if $(INPUT),'$(INPUT).csv',$$(readlink "$(DAYDIR)/input.csv" || echo "input.csv, a regular file")); \
+  case "$$src" in \
+    full.csv) color=32 ;; \
+    example*) color=33 ;; \
+    *) color=31 ;; \
+  esac; \
+  banner() { printf '\033[1;%sm==== %s on %s ====\033[0m\n' \
+    "$$color" "$(DAYDIR)" "$$(echo "$$src" | tr a-z A-Z)"; }
+
 .DEFAULT_GOAL := help
-.PHONY: help check up running day new psql logs down reset update-builder
+.PHONY: help check up running day run new psql logs down reset \
+        update-builder
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) \
@@ -49,36 +79,30 @@ up: check ## Rebuild Postgres from the checkout and (re)start it
 
 # Start without rebuilding if the image exists, then wait for the server
 running: check
-	@$(COMPOSE) up -d runtime
+	@$(COMPOSE) up -d --pull never runtime
 	@for i in $$(seq 60); do \
 	  $(COMPOSE) exec -T runtime pg_isready -q 2>/dev/null && exit 0; \
 	  sleep 0.5; \
 	done; \
 	echo "Postgres did not start, see: make logs"; exit 1
 
-day: running ## Run a solution: make day [Y=2025] [D=1] [INPUT=example]
-	@[ -f "$(DAYDIR)/solution.sql" ] || { \
-	  echo "No $(DAYDIR)/solution.sql, create it with: make new Y=$(Y) D=$(D)"; \
-	  exit 1; }
-	@if [ -n "$(INPUT)" ]; then \
-	  cd "$(DAYDIR)"; \
-	  [ -f "$(INPUT).csv" ] || { echo "No $(DAYDIR)/$(INPUT).csv"; exit 1; }; \
-	  if [ -f input.csv ] && [ ! -L input.csv ]; then \
-	    echo "$(DAYDIR)/input.csv is a regular file, not replacing it"; \
-	    exit 1; \
-	  fi; \
-	  ln -sfn "$(INPUT).csv" input.csv; \
-	fi
-	@src=$$(readlink "$(DAYDIR)/input.csv" || echo "input.csv, a regular file"); \
-	case "$$src" in \
-	  full.csv) color=32 ;; \
-	  example*) color=33 ;; \
-	  *) color=31 ;; \
-	esac; \
-	banner() { printf '\033[1;%sm==== %s on %s ====\033[0m\n' \
-	  "$$color" "$(DAYDIR)" "$$(echo "$$src" | tr a-z A-Z)"; }; \
+day: running ## Run a solution, then stay in psql: make day [Y=2025] [D=1] [INPUT=example]
+	@$(PREPARE_DAY)
+	@$(BANNER); \
 	banner; \
-	$(COMPOSE) exec -w "/aoc/$(DAYDIR)" runtime psql -f solution.sql; \
+	echo "Staying in psql. \i solution.sql to reload, \q to quit."; \
+	$(COMPOSE) exec -w "/aoc/$(DAYDIR)" -e PSQLRC=solution.sql runtime \
+	  sh -c "$(LINK_INPUT)exec psql"; \
+	rc=$$?; \
+	banner; \
+	exit $$rc
+
+run: running ## Run a solution and exit: make run [Y=2025] [D=1] [INPUT=example]
+	@$(PREPARE_DAY)
+	@$(BANNER); \
+	banner; \
+	$(COMPOSE) exec -T -w "/aoc/$(DAYDIR)" runtime \
+	  sh -c "$(LINK_INPUT)exec psql -f solution.sql"; \
 	rc=$$?; \
 	banner; \
 	exit $$rc

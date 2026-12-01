@@ -1,6 +1,12 @@
-# Added on top of pgBuilder/compose.yaml by the Makefile: mounts this repo
-# in the runtime container, so psql can \copy the puzzle inputs.
+# Added on top of pgBuilder/compose.yaml by the Makefile.
 services:
   runtime:
+    # Own image name, so an older pg-runtime image built from pgBuilder
+    # directly is never reused here
+    image: aoc-runtime
+    # Mounts this repo, so psql can \copy the puzzle inputs
     volumes:
       - ${AOC_DIR:?run through the Makefile}:/aoc
+    environment:
+      # Keep the interactive psql history in the repo (ignored by git)
+      PSQL_HISTORY: /aoc/.psql_history

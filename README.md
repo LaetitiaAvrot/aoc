@@ -27,17 +27,44 @@ to today, so in December `make new` and `make day` need no arguments.
 | Command | What it does |
 | --- | --- |
 | `make new` | Create today's folder from `template.sql`. |
-| `make day INPUT=example` | Run today's solution on `example.csv`. |
-| `make day INPUT=full` | Run it on `full.csv`, your puzzle input. |
-| `make day` | Run it again on the same input. |
-| `make day Y=2022 D=9` | Run an older solution. |
-| `make psql` | Open psql to explore. |
+| `make day INPUT=example` | Run today's solution on `example.csv`, then stay in psql. |
+| `make day INPUT=full` | Same on `full.csv`, your puzzle input. |
+| `make day` | Same on the input used last time. |
+| `make run INPUT=full` | Run today's solution and exit, without psql. |
+| `make day Y=2022 D=9` | Work on an older day. |
+| `make psql` | Open psql from the repo root. |
 | `make up` | Rebuild Postgres after changing the checkout. |
 | `make reset` | Remove the container and its data. |
 
-`make day` prints which input it used before and after the results: green
-for `FULL.CSV`, yellow for `EXAMPLE.CSV`, red for anything else. Check it
-is green before submitting an answer.
+`make day` and `make run` print which input is used before and after the
+results: green for `FULL.CSV`, yellow for `EXAMPLE.CSV`, red for anything
+else. Check it is green before submitting an answer.
+
+## A typical day
+
+```sh
+make new                     # creates the folder and solution.sql
+# paste the example in example.csv and your input in full.csv
+make day INPUT=example       # loads the data and leaves you in psql
+```
+
+In psql, the day's schema is already the `search_path`, so you can query
+`input` right away and build the query step by step. Copy what works into
+`solution.sql`, then reload it without leaving psql:
+
+```
+\i solution.sql
+```
+
+If the script fails, psql stops at the error and you keep the prompt. When
+the example gives the right answer, `\q` and run on your input:
+
+```sh
+make day INPUT=full
+```
+
+psql history is kept in `.psql_history`, ignored by git, so it survives
+container restarts.
 
 ## Layout
 
@@ -52,7 +79,7 @@ pgBuilder/             submodule
 ```
 
 Solutions load their data with `\copy input from 'input.csv'`, relative to
-the day folder, where `make day` runs psql. Since 2025, each day uses its
+the day folder, where `make day` and `make run` start psql. Since 2025, each day uses its
 own schema named after the year and day (`aoc_2025_01`), so every script
 can be rerun, and you can work on a new day while keeping the previous ones.
 
