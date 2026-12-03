@@ -109,6 +109,3 @@ squares(squaresize, rotation, n) as (
 select sum(n) as starTwo
 from squares
 ;
-
-
--- 283 too low
