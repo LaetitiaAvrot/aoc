@@ -41,16 +41,16 @@ $countSquares$
         and upLeft.value = upRight.value)
     and exists(
       select 1
-      from map as downRight
-      where upLeft.x = downRight.x
-        and upLeft.y + squareSize = downRight.y
-        and upLeft.value = downRight.value)
-    and exists(
-      select 1
       from map as downLeft
-      where upLeft.x + squareSize = downLeft.x
+      where upLeft.x = downLeft.x
         and upLeft.y + squareSize = downLeft.y
         and upLeft.value = downLeft.value)
+    and exists(
+      select 1
+      from map as downRight
+      where upLeft.x + squareSize = downRight.x
+        and upLeft.y + squareSize = downRight.y
+        and upLeft.value = downRight.value)
 $countSquares$
 language sql;
 
@@ -63,8 +63,52 @@ squares(n) as (
   from maxValues,
     generate_series(1, x) as squareSize
 )
-select sum(n)
+select sum(n) as starOne
 from squares
 ;
 
--- 556 too high
+create or replace function countRotatedSquares(squareSize integer, rotation integer)
+returns integer as
+$countRotatedSquares$
+  select count(*)
+  from map as upLeft
+  where upLeft.value = '#'
+    /* First let's check we have trees on each corner */
+    and exists(
+      select 1
+      from map as upRight
+      where upLeft.x + squareSize - rotation = upRight.x
+        and upLeft.y + rotation = upRight.y
+        and upLeft.value = upRight.value)
+    and exists(
+      select 1
+      from map as downLeft
+      where upLeft.x - rotation = downLeft.x
+        and upLeft.y + squareSize - rotation = downLeft.y
+        and upLeft.value = downLeft.value)
+    and exists(
+      select 1
+      from map as downRight
+      where upLeft.x + squareSize - 2*rotation = downRight.x
+        and upLeft.y + squareSize = downRight.y
+        and upLeft.value = downRight.value)
+$countRotatedSquares$
+language sql;
+
+with maxValues(X) as (
+  select max(x)
+  from map
+),
+squares(squaresize, rotation, n) as (
+  select squaresize, rotation, countRotatedSquares(squareSize, rotation)
+  from maxValues,
+    generate_series(1, x) as squareSize,
+    generate_series(0, x-1) as rotation
+  where squaresize > rotation
+)
+select sum(n) as starTwo
+from squares
+;
+
+
+-- 283 too low
